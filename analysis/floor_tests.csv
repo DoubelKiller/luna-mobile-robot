@@ -1,0 +1,3 @@
+test_date,strategy,driving_s,max_sampled_marking_distance_mm,final_position_error_mm,final_heading_error_deg,peak_section,junction_stops_pivots_settling_s,return_lateral_trim_mm,corner_trim_mm,min_entry_blend_m_s,min_exit_blend_m_s,reference_to_marking_at_peak_mm,cross_track_to_rounded_path_at_peak_mm
+2026-11-27,Stop and turn,10.79,19.3,4.4,0.69,Circular arc,1.75,4,,,,,
+2026-11-27,Rolling corners,9.20,20.5,3.4,0.13,Entry blend,,,100,0.146,0.158,20.5,2.8
