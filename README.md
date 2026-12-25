@@ -5,36 +5,39 @@
 **Eduard Lych · DTU 34765 Digital Control · December 2026**  
 Teensy 4.1 · C++ · System identification · Digital PI control · MATLAB / Simulink
 
-Can a robot turn a sharp corner faster without losing its stopping accuracy? I programmed two ways for Luna 44 to drive the same marked course. In the two runs I compared, rounding the corners saved **1.59 s**. The robot strayed **1.2 mm farther** from the original line at its worst sampled point and finished **1.0 mm closer** to the target, according to its odometry.
+I programmed Luna 44 to take the same course two ways. With rolling corners it finished in **9.20 s**. With a stop and pivot at each junction it took **10.79 s**. Across these two runs, the rolling strategy saved **1.59 s (14.7%)** and increased the largest sampled deviation from the marking by **1.2 mm**, according to onboard odometry.
 
-[Control code](firmware/) · [Floor-test data](analysis/floor_tests.csv) · [Run the checks](#reproduce-the-comparison)
-
-| <img src="assets/luna-44.jpg" alt="Luna 44 with its exposed electronics, two drive wheels and a rear caster" width="305"> | <img src="assets/track.jpg" alt="Luna at the sharp junction between the entry lane and the circular track" width="465"> |
-| --- | --- |
-| **The platform.** Two DC motors, wheel encoders, a gyroscope and a Teensy 4.1. | **The constraint.** Each straight meets the loop at an angle. At the join, the required heading changes by about 72°. |
-
-**I independently designed, implemented and tested both motion strategies for Luna 44.** I estimated the motor dynamics from voltage-step measurements, wrote the motion-control firmware for the Teensy 4.1 and tuned the wheel-speed and turn-rate PI controllers on the robot. I ran the floor tests, analysed the logs and plotted both trajectories to compare time and accuracy.
+[Control code](firmware/) · [Test summary](analysis/floor_tests.csv) · [Run the checks](#reproduce-the-comparison)
 
 ## Watch the first corner
 
-The frames in each row are 0.60 s apart. [Enlarge the entry view](assets/hero.jpg). Watch where the axle sits relative to the corner in the black tape.
+![Three views of the first corner. Left, Luna pivots over the junction. Right, it turns while moving onto the arc.](assets/corner-comparison.gif)
 
-| Approach | Change of heading | Entry to the arc |
-| --- | --- | --- |
-| <img src="assets/stop-1.jpg" width="265" alt="Luna approaches the join along the straight"> | <img src="assets/stop-2.jpg" width="265" alt="The axle remains over the join as the body starts to turn"> | <img src="assets/stop-3.jpg" width="265" alt="Luna aligned with the arc after pivoting"> |
-| <img src="assets/rolling-1.jpg" width="265" alt="Luna approaching the rolling transition"> | <img src="assets/rolling-2.jpg" width="265" alt="Luna begins rotating before the tape corner"> | <img src="assets/rolling-3.jpg" width="265" alt="Luna already moving onto the arc while turning"> |
+*Watch the axle relative to the black tape. Each side shows three frames taken 0.60 s apart, timed from its own first frame. The final pair pauses before the loop repeats. These recordings illustrate the motion. I cannot match them to particular measurement logs.*
 
-**Top row · [Stop and turn](firmware/pivot.inc).** Brake, settle, rotate with zero commanded forward speed, then accelerate. A fifth-order heading profile starts and ends with zero angular speed and acceleration. The wheels must settle before the robot can leave the pivot.
+<details>
+<summary>View the six stills separately</summary>
 
-**Bottom row · [Rolling corners](firmware/rolling.inc).** Replace the final 100 mm of the straight and first 100 mm of the arc with a smooth curve. The curve matches position, direction and curvature at both ends. The same construction handles the exit. In the reported run, the minimum forward speeds through the two transitions were **0.146 and 0.158 m/s**.
+| Strategy | 0.00 s | 0.60 s | 1.20 s |
+| --- | --- | --- | --- |
+| Stop and turn | [Approach](assets/stop-1.jpg) | [Pivot](assets/stop-2.jpg) | [Arc entry](assets/stop-3.jpg) |
+| Rolling corners | [Approach](assets/rolling-1.jpg) | [Turn](assets/rolling-2.jpg) | [Arc entry](assets/rolling-3.jpg) |
 
-The stills illustrate the two behaviours. The video files have no confirmed link to individual log records. The measurements below come from the final report.
+[Enlarge the entry view](assets/hero.jpg)
+
+</details>
+
+**Left · [Stop and turn](firmware/pivot.inc).** Brake, settle, rotate with zero commanded forward speed, then accelerate. A fifth-order heading profile starts and ends with zero angular speed and acceleration. The wheels must settle before the robot can leave the pivot.
+
+**Right · [Rolling corners](firmware/rolling.inc).** Replace the final 100 mm of the straight and first 100 mm of the arc with a smooth curve. The curve matches position, direction and curvature at both ends. The same construction handles the exit. In the reported run, the minimum forward speeds through the two transitions were **0.146 and 0.158 m/s**.
 
 ![Entry and exit detail with original marking dashed and planned transition in blue](assets/transitions.png)
 
 *The 100 mm trim is measured along each segment. It determines where the transition begins and ends. Lateral deviation is a separate measurement.*
 
 ## What changed on the floor?
+
+The [test summary](analysis/floor_tests.csv) contains **one full run per strategy**, transcribed from my final report. Timing includes junction stops, turns and settling. It excludes gyro calibration and the final coast.
 
 | Full route · 27 November 2026 | Stop and turn | Rolling corners | Rolling − stop |
 | --- | ---: | ---: | ---: |
@@ -43,7 +46,9 @@ The stills illustrate the two behaviours. The video files have no confirmed link
 | Final position error | 4.4 mm | **3.4 mm** | −1.0 mm |
 | Final heading error | 0.69° | **0.13°** | −0.56° |
 
-One complete run per strategy. Timing includes junction stops, turns and settling. It excludes gyro calibration and the final coast. Position comes from wheel travel and integrated gyro heading, sampled for logging every 50 ms. The two runs cannot establish repeatability or independent ground-truth accuracy.
+Position comes from wheel travel and integrated gyro heading, sampled for logging every 50 ms. The two runs cannot establish repeatability or independent ground-truth accuracy.
+
+**Return-lane trim.** The measured stop-and-turn run used **4 mm** of lateral trim on the return lane. The submitted sketch specifies **8 mm**. The stop-and-turn results above belong to the 4 mm setting. The separate 100 mm corner trim specifies how much of each adjoining segment the rolling planner replaces.
 
 ![Measured forward speed and gyro turn rate with two near-zero speed intervals on the blue run](assets/motion.png)
 
@@ -54,6 +59,12 @@ One complete run per strategy. Timing includes junction stops, turns and settlin
 **Why the widest miss occurred at entry.** The largest rolling deviation was 20.5 mm from the original marking. At that sample, the reference point itself was 20.5 mm from the marking and the robot’s cross-track error relative to that rounded reference was only **2.8 mm**. These distances use different curves. Most of the visible offset was planned.
 
 ## From motor measurements to firmware
+
+I independently designed, implemented and tested both motion strategies. I estimated the motor dynamics from voltage steps, wrote the motion-control firmware for the Teensy 4.1 and tuned the wheel-speed and turn-rate PI controllers on the robot.
+
+| <img src="assets/luna-44.jpg" alt="Luna 44 with its exposed electronics, two drive wheels and a rear caster" width="305"> | <img src="assets/track.jpg" alt="Luna at the sharp junction between the entry lane and the circular track" width="465"> |
+| --- | --- |
+| **The platform.** Two DC motors, wheel encoders, a gyroscope and a Teensy 4.1. | **The constraint.** Each straight meets the loop at an angle. At the join, the required heading changes by about 72°. |
 
 Three 6 V pulses gave the resistance and inductance. A voltage step from 3 to 6 V on the right motor supplied current and speed measurements for the remaining model parameters. The model reproduced a speed change of 353.3 rad/s, with an RMS error of 6.7 rad/s on that same step. This checks the fit on the identification data.
 
@@ -84,6 +95,6 @@ c++ -std=c++17 -O2 -Wall -Wextra -pedantic firmware/check.cpp -o /tmp/luna44-che
 
 [The Python comparison](analysis/compare_runs.py) reads the [two reported results](analysis/floor_tests.csv). The [C++ harness](firmware/check.cpp) exercises selected original control routines with synthetic inputs, including 101 pivot samples and 67,601 poses on the interpolated reference. [Firmware notes](firmware/) explain the tests and source line ranges.
 
-**Reproduction limits.** The measured stop-and-turn trial used 4 mm of return-lane trim. The submitted sketch uses 8 mm. The archive contained two sketches, a report and four recordings. Raw logs and editable Simulink models were absent. The excerpts support desktop testing and omit the hardware drivers.
+**Reproduction limits.** The desktop checks verify control logic and the arithmetic behind the comparison. The project archive contained two sketches, a report and four recordings. Without raw logs or editable Simulink models, the floor runs cannot be replayed. The firmware excerpts omit the hardware drivers.
 
 **Sources.** DTU 34765, *Digital Control · Final Project Report*, 9 December 2026. Figures 1, 2, 4 and 6–9 show the hardware, models and trials. Tables 1–7 give the design and results. The stills come from floor tests recorded on 27 November 2026. The CSV, desktop checks and geometric comparison were prepared for this portfolio.

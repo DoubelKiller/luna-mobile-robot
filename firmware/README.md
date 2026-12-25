@@ -26,7 +26,9 @@ c++ -std=c++17 -O2 -Wall -Wextra -pedantic check.cpp -o /tmp/luna44-check
 /tmp/luna44-check
 ```
 
-The test compiles the original controller functions. It supplies ideal poses and a synthetic clock, stubs phase bookkeeping and leaves the alternate endpoint capture disabled so that the distance trigger is exercised. It also checks integration in both directions, voltage limits, pivot readiness and the effect of brief and sustained disturbances on the arc speed cap.
+The test compiles the original controller functions. It supplies ideal poses and a synthetic clock, stubs phase bookkeeping and leaves the alternate endpoint capture disabled so that the distance trigger is exercised. It also checks pivot readiness and the effect of brief and sustained disturbances on the arc speed cap.
+
+**Recovering from ±8 V saturation.** The wheel PI test builds up an integral term and drives the command to the voltage limit. It then reverses the speed error. The first reversed sample cancels the previous one in the trapezoidal average. On the next sample the integral must start unwinding even while the output stays clipped. The test checks that the command subsequently comes off the limit and both saturation flags clear. It exercises both polarities.
 
 | Calculation | Result |
 | --- | --- |

@@ -57,6 +57,31 @@ void feedbackChecks() {
   std::cout << "PASS  PI timing, bidirectional limits and integration\n";
 }
 
+void saturationRecoveryChecks() {
+  for (const float dir : {-1.0f,1.0f}) {
+    VelocityPI wheel;
+    // Build up an integral term with room to spare, then raise feedforward
+    // to the voltage limit. The error now pushes farther into saturation.
+    for (int i=0;i<100;++i) wheel.update(dir*100,0);
+    const float saved=wheel.integral;
+    const float rail=dir*motorVoltageLimit;
+    check(dir*saved>0 && !wheel.limitedHigh && !wheel.limitedLow,"PI preload");
+    check(wheel.update(dir*10,rail)==rail && wheel.integral==saved,"PI freeze");
+
+    // The first reversed sample cancels the last one in the Tustin average.
+    check(wheel.update(-dir*10,rail)==rail && wheel.integral==saved,"PI reversal");
+    check(wheel.update(-dir*10,rail)==rail,"PI still clipped during recovery");
+    check(closeTo(wheel.integral,saved-dir*10*velocityKi*ts,1e-6f),"PI unwind");
+    check(wheel.limitedHigh==(dir>0) && wheel.limitedLow==(dir<0),"PI rail flags");
+
+    float command=rail;
+    for (int i=0;i<800;++i) command=wheel.update(-dir*10,rail);
+    check(dir*command>0 && dir*command<motorVoltageLimit,"PI release");
+    check(!wheel.limitedHigh && !wheel.limitedLow,"PI flags cleared");
+  }
+  std::cout << "PASS  wheel PI recovery from both voltage limits\n";
+}
+
 void pivotChecks() {
   state=StateEntryPivot;
   const float angle=std::asin(0.15f/0.49f)-finalPi/2;
@@ -153,6 +178,7 @@ int main() {
   prepareRouteGeometry();
   check(geometryValid,"Route geometry");
   feedbackChecks();
+  saturationRecoveryChecks();
   pivotChecks();
   policyChecks();
   rollingChecks();
