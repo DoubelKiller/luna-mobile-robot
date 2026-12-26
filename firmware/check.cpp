@@ -19,7 +19,12 @@ float pathCrossError, pathProgress, pathRemaining;
 float pivotX, pivotY, pivotProfileDuration, pivotProfileStartHeading;
 float peakEntryCrossError, peakArcCrossError, peakExitCrossError;
 bool yawReferenceLimited;
-void failMission(int) { throw std::runtime_error("Unexpected controller fault"); }
+struct ControllerFault : std::runtime_error {
+  int outcome;
+  explicit ControllerFault(int value)
+      : std::runtime_error("Controller fault"), outcome(value) {}
+};
+void failMission(int outcome) { throw ControllerFault(outcome); }
 void recordPhaseDuration() {}
 void setPhase(int phase) { state = phase; }
 bool finalCaptureReady() { return false; } // exercise the distance trigger only
@@ -174,6 +179,45 @@ void interpolatedChecks() {
             << peakNominalDistance*1000 << " mm\n";
 }
 
+// Exercise the tracking guard directly, without motors or a physical clock.
+void trackingTimeoutChecks() {
+  check(closeTo(maximumCrossTrackError, 0.12f) &&
+        closeTo(maximumPathHeadingError, 1.0f) &&
+        closeTo(trackingFaultDelay, 0.40f), "Unexpected tracking thresholds");
+  for (const float dir : {-1.0f, 1.0f}) {
+    for (const bool heading : {false, true}) {
+      const float x = heading ? 0.0f : dir * 0.13f;
+      const float h = heading ? dir * 1.1f : 0.0f;
+      trackingFaultSince = -1.0f;
+      time_sec = 0.0f;
+      check(trackingOK(dir * 0.12f, dir * 1.0f) && trackingFaultSince < 0,
+            "An error exactly on a limit must be accepted");
+      check(trackingOK(x, h), "Short excursion");
+      time_sec = 0.39f;
+      check(trackingOK(x, h), "Early tracking fault");
+      time_sec = 0.40f;
+      check(trackingOK(0, 0) && trackingFaultSince < 0,
+            "Returning to the path must reset the timer");
+      time_sec = 1.0f;
+      check(trackingOK(x, h), "Second excursion must start a new timer");
+      time_sec = 1.39f;
+      check(trackingOK(x, h), "Second excursion still below timeout");
+      time_sec = 1.41f;
+      bool tripped = false;
+      try {
+        trackingOK(x, h);
+      } catch (const ControllerFault& fault) {
+        check(fault.outcome == OutcomeTracking, "Wrong mission outcome");
+        tripped = true;
+      }
+      check(tripped, "Persistent tracking error did not trigger a fault");
+    }
+  }
+  trackingFaultSince = -1.0f;
+  time_sec = 0.0f;
+  std::cout << "PASS  tracking limits, recovery and timeout in both directions\n";
+}
+
 int main() {
   prepareRouteGeometry();
   check(geometryValid,"Route geometry");
@@ -183,4 +227,5 @@ int main() {
   policyChecks();
   rollingChecks();
   interpolatedChecks();
+  trackingTimeoutChecks();
 }

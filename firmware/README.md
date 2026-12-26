@@ -38,6 +38,10 @@ The test compiles the original controller functions. It supplies ideal poses and
 
 The nearest part of the original marking can switch from the straight to the circle between two table nodes. The distance can therefore peak between them. The 21.40 mm figure describes the sampled **planned geometry**. In the actual rolling trial, the report gives **20.5 mm** peak deviation from the marking using 50 ms odometry samples. The cross-track error relative to the rounded path at that instant was **2.8 mm**.
 
+## Tracking fault regression
+
+The [desktop harness](check.cpp) drives [trackingOK](guidance.inc#L139-L153) with synthetic cross-track and heading errors of both signs. The limits themselves are accepted. A 0.39 s excursion must still be tolerated. Returning inside the limits clears the timer. A second excursion lasting 0.41 s must trigger `OutcomeTracking`. The two samples bracket the 0.40 s delay. This checks the fault decision only. No motor output or hardware stop is exercised.
+
 ## What the archive covers
 
 The four `.inc` files preserve selected lines from the two `basebot_9.ino` sketches. Comments above each section give the original line numbers. The shared PI implementation appears in lines 649–746 of the stop sketch and 716–813 of the rolling sketch. The two rolling headers containing the arc controller and reference table are unchanged. The settings file contains only the active R2 definitions.
